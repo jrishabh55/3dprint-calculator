@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>3D Print Cost & MRP Calculator</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;max-width:900px;margin:20px auto;padding:10px;color:#111}
+  h1{font-size:20px}
+  label{display:block;margin:8px 0 4px;font-weight:600}
+  input[type=text], input[type=number]{width:120px;padding:6px;margin-right:8px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .card{border:1px solid #ddd;padding:12px;margin:10px 0;border-radius:6px;background:#fafafa}
+  table{width:100%;border-collapse:collapse;margin-top:8px}
+  td,th{padding:8px;border-bottom:1px solid #eee;text-align:left}
+  .result{font-weight:700;font-size:18px}
+  button{padding:8px 12px;border-radius:6px;border:1px solid #2b7;color:#fff;background:#28a745;cursor:pointer}
+  small{color:#666}
+</style>
+</head>
+<body>
+<h1>3D Print Cost & MRP Calculator</h1>
+<p>Fill inputs or use defaults. Click <b>Calculate</b> to see the breakdown and suggested MRP (includes Amazon fee + profit margin).</p>
+<div class="card">
+  <div class="row">
+    <div>
+      <label>Weight (grams)</label>
+      <input id="weight" type="number" value="100" min="0" step="1"/>
+    </div>
+    <div>
+      <label>Print time (hours)</label>
+      <input id="ptime" type="number" value="4" min="0" step="0.1"/>
+    </div>
+    <div>
+      <label>Prints per day (avg)</label>
+      <input id="ppd" type="number" value="2" min="1" step="1"/>
+    </div>
+    <div>
+      <label>Printing hours per day (total)</label>
+      <input id="phpd" type="number" value="10" min="1" step="1"/>
+    </div>
+  </div>
+
+  <div style="margin-top:12px" class="row">
+    <div>
+      <label>Filament cost (₹ / kg)</label>
+      <input id="fil_cost" type="number" value="900" min="0" step="1"/>
+    </div>
+    <div>
+      <label>Electricity (₹ / kWh)</label>
+      <input id="elec" type="number" value="10" min="0" step="0.01"/>
+    </div>
+    <div>
+      <label>Average printer power (W)</label>
+      <input id="power" type="number" value="95" min="0" step="1"/>
+    </div>
+    <div>
+      <label>Packaging cost (₹)</label>
+      <input id="pack" type="number" value="50" min="0" step="0.5"/>
+    </div>
+  </div>
+
+  <div style="margin-top:12px" class="row">
+    <div>
+      <label>Printer cost (₹)</label>
+      <input id="printer" type="number" value="50000" min="0" step="1"/>
+    </div>
+    <div>
+      <label>Printer life (years)</label>
+      <input id="plife" type="number" value="3" min="0.5" step="0.5"/>
+    </div>
+    <div>
+      <label>Maintenance per year (₹)</label>
+      <input id="maint" type="number" value="5000" min="0" step="1"/>
+    </div>
+    <div>
+      <label>Overhead monthly (rent+internet) (₹)</label>
+      <input id="over" type="number" value="14100" min="0" step="1"/>
+    </div>
+  </div>
+
+  <div style="margin-top:12px" class="row">
+    <div>
+      <label>Finishing time per item (minutes)</label>
+      <input id="finmin" type="number" value="5" min="0" step="1"/>
+    </div>
+    <div>
+      <label>Labor monthly wage for helper (₹)</label>
+      <input id="labormonth" type="number" value="10000" min="0" step="1"/>
+    </div>
+    <div>
+      <label>Work days per month</label>
+      <input id="workdays" type="number" value="26" min="1" step="1"/>
+    </div>
+    <div>
+      <label>Amazon fee (%)</label>
+      <input id="amazonfee" type="number" value="20" min="0" step="0.1"/>
+    </div>
+  </div>
+
+  <div style="margin-top:12px" class="row">
+    <div>
+      <label>Desired profit margin (%)</label>
+      <input id="profit" type="number" value="100" min="0" step="1"/>
+    </div>
+  </div>
+
+  <div style="margin-top:12px">
+    <button onclick="calculate()">Calculate</button>
+    <button onclick="resetDefaults()" style="background:#007bff;margin-left:8px">Reset</button>
+  </div>
+</div>
+
+<div id="output"></div>
+
+<script>
+function currency(x){ return "₹ " + (Math.round(x*100)/100).toFixed(2); }
+
+function calculate(){
+  // read inputs
+  const weight = parseFloat(document.getElementById('weight').value) || 0;
+  const ptime = parseFloat(document.getElementById('ptime').value) || 0;
+  const ppd = parseFloat(document.getElementById('ppd').value) || 1;
+  const phpday = parseFloat(document.getElementById('phpd').value) || 10;
+  const fil_cost = parseFloat(document.getElementById('fil_cost').value) || 900;
+  const elec = parseFloat(document.getElementById('elec').value) || 10;
+  const power = parseFloat(document.getElementById('power').value) || 95;
+  const pack = parseFloat(document.getElementById('pack').value) || 50;
+  const printer = parseFloat(document.getElementById('printer').value) || 50000;
+  const plife = parseFloat(document.getElementById('plife').value) || 3;
+  const maint = parseFloat(document.getElementById('maint').value) || 5000;
+  const over = parseFloat(document.getElementById('over').value) || 14100;
+  const finmin = parseFloat(document.getElementById('finmin').value) || 5;
+  const labormonth = parseFloat(document.getElementById('labormonth').value) || 10000;
+  const workdays = parseFloat(document.getElementById('workdays').value) || 26;
+  const amazonfee = parseFloat(document.getElementById('amazonfee').value) / 100 || 0.20;
+  const profit = parseFloat(document.getElementById('profit').value) / 100 || 1.0;
+
+  // derived
+  const days_per_month = 30;
+  const monthly_prints = ppd * days_per_month;
+  const monthly_printing_hours = phpday * days_per_month;
+
+  // material cost
+  const material_cost = (weight/1000) * fil_cost;
+
+  // electricity cost per hour = power(W)/1000 * elec ₹/kWh
+  const elec_per_print = ptime * (power/1000) * elec;
+
+  // labor per print: finishing time minutes /60 * hourly wage of helper
+  const wage_per_hour = labormonth / (workdays * 8); // assume 8 hr/day
+  const labor_per_print = (finmin/60) * wage_per_hour;
+
+  // printer amortization and maintenance per operating hour
+  const total_operating_hours = plife * 365 * phpday; // using stated printing hours per day
+  const printer_amort_per_hour = printer / total_operating_hours;
+  const maintenance_per_hour = (maint * plife) / total_operating_hours;
+  const printer_cost_per_print = ptime * (printer_amort_per_hour + maintenance_per_hour);
+
+  // overhead allocation per print (monthly overhead divided by monthly prints)
+  const overhead_per_print = over / monthly_prints;
+
+  // base cost sum
+  const base_cost = material_cost + elec_per_print + labor_per_print + pack + printer_cost_per_print + overhead_per_print;
+
+  // target price before amazon = base_cost * (1 + profit)
+  const target_price = base_cost * (1 + profit);
+
+  // amazon fee on selling price (we'll apply on target_price)
+  const amazon_fee_amt = target_price * amazonfee;
+
+  // suggested MRP = target_price + amazon_fee_amt
+  const suggested_mrp = target_price + amazon_fee_amt;
+
+  // show results
+  const out = [];
+  out.push('<div class="card">');
+  out.push('<h2>Cost breakdown</h2>');
+  out.push('<table>');
+  out.push('<tr><th>Component</th><th>Amount</th></tr>');
+  out.push('<tr><td>Material ('+weight+' g)</td><td>'+currency(material_cost)+'</td></tr>');
+  out.push('<tr><td>Electricity ('+ptime+' hr @ '+power+'W)</td><td>'+currency(elec_per_print)+'</td></tr>');
+  out.push('<tr><td>Labor (finishing '+finmin+' min)</td><td>'+currency(labor_per_print)+'</td></tr>');
+  out.push('<tr><td>Packaging</td><td>'+currency(pack)+'</td></tr>');
+  out.push('<tr><td>Printer amortization + maint</td><td>'+currency(printer_cost_per_print)+'</td></tr>');
+  out.push('<tr><td>Overhead allocation</td><td>'+currency(overhead_per_print)+'</td></tr>');
+  out.push('<tr class="result"><td>Total base cost</td><td class="result">'+currency(base_cost)+'</td></tr>');
+  out.push('</table>');
+
+  out.push('<h3>Pricing</h3>');
+  out.push('<table>');
+  out.push('<tr><td>Target price (profit '+(profit*100).toFixed(0)+'%)</td><td>'+currency(target_price)+'</td></tr>');
+  out.push('<tr><td>Amazon fee ('+(amazonfee*100).toFixed(1)+'%)</td><td>'+currency(amazon_fee_amt)+'</td></tr>');
+  out.push('<tr class="result"><td>Suggested MRP (incl. Amazon fee)</td><td class="result">'+currency(suggested_mrp)+'</td></tr>');
+  out.push('</table>');
+
+  out.push('<p><small>Notes: printer amortization uses printer life and the total <b>printing hours per day</b> to allocate cost per hour. Adjust "Printing hours per day" for your expected utilization.</small></p>');
+  out.push('</div>');
+
+  document.getElementById('output').innerHTML = out.join('');
+}
+
+function resetDefaults(){
+  document.getElementById('weight').value = 100;
+  document.getElementById('ptime').value = 4;
+  document.getElementById('ppd').value = 2;
+  document.getElementById('phpd').value = 10;
+  document.getElementById('fil_cost').value = 900;
+  document.getElementById('elec').value = 10;
+  document.getElementById('power').value = 95;
+  document.getElementById('pack').value = 50;
+  document.getElementById('printer').value = 50000;
+  document.getElementById('plife').value = 3;
+  document.getElementById('maint').value = 5000;
+  document.getElementById('over').value = 14100;
+  document.getElementById('finmin').value = 5;
+  document.getElementById('labormonth').value = 10000;
+  document.getElementById('workdays').value = 26;
+  document.getElementById('amazonfee').value = 20;
+  document.getElementById('profit').value = 100;
+  calculate();
+}
+
+// initial calc
+calculate();
+</script>
+</body>
+</html>
